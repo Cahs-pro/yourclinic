@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dərman Axtarışı & Simptom Yoxlayıcı</title>
+  <!-- Favicon əlavə etmək -->
+<link rel="icon" type="image/png" href="favicon.png">
+
+  <style>
+    :root{
+      --bg:#0f172a;        /* slate-900 */
+      --card:#111827;      /* gray-900 */
+      --muted:#94a3b8;     /* slate-400 */
+      --text:#e5e7eb;      /* gray-200 */
+      --accent:#22d3ee;    /* cyan-400 */
+      --accent2:#a78bfa;   /* violet-400 */
+      --good:#10b981;      /* emerald-500 */
+      --warn:#f59e0b;      /* amber-500 */
+      --bad:#ef4444;       /* red-500 */
+      --chip:#1f2937;      /* gray-800 */
+      --border:#1e293b;    /* slate-800 */
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Arial,sans-serif;background:linear-gradient(145deg,#0b1225,#0a1020 35%,#0f172a);color:var(--text)}
+    .container{max-width:1050px;margin:24px auto;padding:0 16px}
+    .app-title{font-size:28px;font-weight:800;letter-spacing:.2px;display:flex;gap:10px;align-items:center}
+    .badge{font-size:12px;padding:4px 10px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#001b22;font-weight:700}
+    .tabs{display:flex;gap:8px;margin:18px 0 12px}
+    .tab{border:1px solid var(--border);background:var(--card);color:var(--text);padding:10px 14px;border-radius:14px;cursor:pointer;font-weight:700;opacity:.8}
+    .tab.active{outline:2px solid transparent;background:linear-gradient(180deg,#111827,#0e162a);opacity:1;box-shadow:0 0 0 2px #0b1328 inset, 0 0 0 1px rgba(255,255,255,0.05) inset}
+    .panel{display:none}
+    .panel.active{display:block}
+
+    .card{background:rgba(17,24,39,.9);border:1px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .grow{flex:1 1 260px}
+    .input{width:100%;padding:14px 14px;border-radius:12px;border:1px solid var(--border);background:#0b1222;color:var(--text);font-size:15px}
+    .btn{appearance:none;border:none;padding:12px 16px;border-radius:12px;background:linear-gradient(90deg,var(--accent),var(--accent2));font-weight:800;color:#001b22;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--text);border:1px dashed var(--border)}
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+    .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .chip{background:var(--chip);border:1px solid var(--border);padding:6px 10px;border-radius:999px;font-size:12px}
+    .results{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+    .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--chip);padding:6px 10px;border-radius:999px;font-size:12px}
+    .kicker{font-size:12px;color:var(--muted)}
+    .title{font-weight:900;font-size:18px;margin:2px 0}
+    .sub{color:var(--muted);font-size:13px}
+    .list{margin:8px 0 0 0;padding-left:18px}
+    .list li{margin:4px 0}
+    .sep{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);margin:10px 0}
+    .footer{margin:18px 0;color:var(--muted);font-size:12px}
+    .label{font-size:12px;color:var(--muted);margin-bottom:6px}
+    .score{font-weight:900}
+    .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:12px}
+    @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+    .small{font-size:12px}
+    a{color:var(--accent)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="app-title">💊 Dərman Axtarışı & Simptom Yoxlayıcı <span class="badge">OFFLINE</span></div>
+    <div class="kicker">Kiçik yerli verilənlər bazası ilə işləyir. Tibbi məsləhət deyil — <strong>həkimə müraciət edin.</strong></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="drug">Dərman axtarışı</button>
+      <button class="tab" data-tab="symptom">Simptom yoxlayıcı</button>
+    </div>
+
+    <!-- DRUG SEARCH PANEL -->
+    <section id="panel-drug" class="panel active">
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <div class="label">Dərman adı və ya aktiv maddə</div>
+            <input id="qDrug" class="input" placeholder="məs: parasetamol, ibuprofen, loratadin…" />
+            <div class="hint">Axtarış yazdıqca nəticələr yenilənir. Səhv yazılışı üçün tolerantdır.</div>
+          </div>
+          <div>
+            <div class="label" style="visibility:hidden">.</div>
+            <button id="clearDrug" class="btn ghost">Təmizlə</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="drugResults" class="results"></div>
+    </section>
+
+    <!-- SYMPTOM CHECKER PANEL -->
+    <section id="panel-symptom" class="panel">
+      <div class="card">
+        <div class="grid2">
+          <div>
+            <div class="label">Simptom(lar) — vergüllə ayırın</div>
+            <input id="qSymptoms" class="input" placeholder="məs: baş ağrısı, qızdırma, burun axması" />
+            <div class="hint">Nəticələr ən uyğun şikayətlərə görə sıralanır. Məlumat maarifləndirmə üçündür.</div>
+            <div style="margin-top:10px"><button id="suggestBtn" class="btn">Tövsiyələri göstər</button></div>
+            <div class="chips" id="symptomChips"></div>
+          </div>
+          <div>
+            <div class="label">Sürətli seçimlər</div>
+            <div class="chips" id="quickChips"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="symptomResults" class="results"></div>
+    </section>
+
+    <div class="footer">⚠️ Bu tətbiq maarifləndirici məqsəd daşıyır və həkim məsləhətini əvəz etmir. Xüsusən <strong>antibiotiklər</strong> yalnız həkim göstərişi ilə istifadə olunmalıdır. Alergiyalar, hamiləlik, xroniki xəstəliklər və digər dərmanlarla qarşılıqlı təsir barədə həmişə diqqətli olun.</div>
+  </div>
+
+<script>
+// --- Kiçik yerli bazalar ----------------------------------------------------
+const DRUGS = [
+  {
+  name: "Paracetamol",
+  actives: ["paracetamol", "acetaminophen"],
+  forms: ["500 mg tablet", "şərbət (uşaq)", "şam (uşaq)"],
+  uses: ["baş ağrısı", "qızdırma", "soyuqdəymə simptomları"],
+  dose: "Böyüklər: 500–1000 mg hər 6 saatda, maksimum 4 g/gün. Uşaqlar: 10–15 mg/kg hər 4–6 saatda.",
+  cautions: ["qaraciyər xəstəliyi", "alkoqol istifadəsi"],
+  side: ["ürəkbulanma", "qarın ağrısı", "dəri səpgisi (nadir)"]
+},
+{
+  name: "Ibuprofen",
+  actives: ["ibuprofen"],
+  forms: ["200 mg tablet", "şərbət (uşaq)", "gel"],
+  uses: ["ağrı", "iltihab", "qızdırma"],
+  dose: "Böyüklər: 200–400 mg hər 4–6 saatda. Uşaqlar: 5–10 mg/kg hər 6–8 saatda.",
+  cautions: ["mədə xorası", "böyrək xəstəliyi", "astma"],
+  side: ["mədə ağrısı", "başgicəllənmə", "qanaxma riski"]
+},
+{
+  name: "Aspirin",
+  actives: ["acetylsalicylic acid"],
+  forms: ["81 mg tablet", "325 mg tablet"],
+  uses: ["ağrı", "iltihab", "qan durultma"],
+  dose: "Böyüklər: 325–650 mg hər 4–6 saatda. Qan durultma üçün: 81 mg/gün.",
+  cautions: ["qanaxma riski", "mədə xəstəlikləri", "uşaqlarda Rey sindromu riski"],
+  side: ["mədə ağrısı", "qanaxma", "allergik reaksiyalar"]
+},
+{
+  name: "Amoxicillin",
+  actives: ["amoxicillin"],
+  forms: ["250 mg kapsul", "şərbət", "500 mg tablet"],
+  uses: ["bakterial infeksiyalar", "boğaz ağrısı", "sidik yolları infeksiyası"],
+  dose: "Böyüklər: 500 mg hər 8 saatda. Uşaqlar: 20–40 mg/kg/gün bölünmüş dozada.",
+  cautions: ["penisilin allergiyası", "qaraciyər və böyrək problemləri"],
+  side: ["ishal", "dəri səpgisi", "ürəkbulanma"]
+},
+{
+  name: "Azithromycin",
+  actives: ["azithromycin"],
+  forms: ["250 mg tablet", "şərbət"],
+  uses: ["tənəffüs yolları infeksiyaları", "qulaq infeksiyası", "cinsi yolla keçən infeksiyalar"],
+  dose: "Böyüklər: 500 mg ilk gün, sonra 250 mg/gün 4 gün. Uşaqlar: çəkisinə görə.",
+  cautions: ["qaraciyər xəstəliyi", "QT uzanması"],
+  side: ["ishal", "qarın ağrısı", "baş ağrısı"]
+},
+{
+  name: "Ciprofloxacin",
+  actives: ["ciprofloxacin"],
+  forms: ["500 mg tablet", "damcı (göz/qulaq)"],
+  uses: ["sidik yolları infeksiyası", "bağırsaq infeksiyaları", "göz infeksiyaları"],
+  dose: "Böyüklər: 500 mg hər 12 saatda. Uşaqlarda məhdud istifadə.",
+  cautions: ["tendon problemləri", "böyrək xəstəliyi"],
+  side: ["başgicəllənmə", "ishal", "fotohəssaslıq"]
+},
+{
+  name: "Metformin",
+  actives: ["metformin hydrochloride"],
+  forms: ["500 mg tablet", "850 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 500–850 mg gündə 2–3 dəfə, maksimum 2 g/gün.",
+  cautions: ["böyrək çatışmazlığı", "laktik asidoz riski"],
+  side: ["qarın ağrısı", "ishal", "ürəkbulanma"]
+},
+{
+  name: "Glibenclamide",
+  actives: ["glibenclamide"],
+  forms: ["5 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 2.5–10 mg/gün, yeməkdən əvvəl.",
+  cautions: ["hipoglisemiya riski", "qaraciyər və böyrək xəstəlikləri"],
+  side: ["hipoglisemiya", "başgicəllənmə", "dəri reaksiyaları"]
+},
+{
+  name: "Atorvastatin",
+  actives: ["atorvastatin calcium"],
+  forms: ["10 mg, 20 mg, 40 mg tablet"],
+  uses: ["xolesterin səviyyəsinin azaldılması", "ürək-damar xəstəliklərinin profilaktikası"],
+  dose: "Böyüklər: 10–80 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "hamiləlik"],
+  side: ["əzələ ağrısı", "qaraciyər fermentlərinin yüksəlməsi", "baş ağrısı"]
+},
+{
+  name: "Simvastatin",
+  actives: ["simvastatin"],
+  forms: ["10 mg, 20 mg, 40 mg tablet"],
+  uses: ["hiperlipidemiya", "ürək-damar xəstəliklərinin profilaktikası"],
+  dose: "Böyüklər: 10–40 mg/gün, axşam.",
+  cautions: ["qaraciyər xəstəliyi", "əzələ xəstəlikləri"],
+  side: ["əzələ ağrısı", "qaraciyər fermentlərinin yüksəlməsi", "başgicəllənmə"]
+},
+{
+  name: "Rosuvastatin",
+  actives: ["rosuvastatin calcium"],
+  forms: ["10 mg tablet", "20 mg tablet"],
+  uses: ["xolesterin səviyyəsinin azaldılması", "ürək-damar xəstəliklərinin profilaktikası"],
+  dose: "Böyüklər: 5–40 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "əzələ ağrıları", "hamiləlik"],
+  side: ["əzələ ağrısı", "baş ağrısı", "qaraciyər fermentlərinin yüksəlməsi"]
+},
+{
+  name: "Lisinopril",
+  actives: ["lisinopril"],
+  forms: ["10 mg tablet", "20 mg tablet"],
+  uses: ["hipertoniya", "ürək çatışmazlığı"],
+  dose: "Böyüklər: 10–40 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "hamiləlik", "hiperkalemiya"],
+  side: ["quru öskürək", "başgicəllənmə", "hiperkalemiya"]
+},
+{
+  name: "Enalapril",
+  actives: ["enalapril maleate"],
+  forms: ["5 mg tablet", "10 mg tablet"],
+  uses: ["hipertoniya", "ürək çatışmazlığı"],
+  dose: "Böyüklər: 5–20 mg/gün.",
+  cautions: ["böyrək funksiyası pozğunluğu", "hamiləlik", "angioödem"],
+  side: ["quru öskürək", "başgicəllənmə", "dəri səpgisi"]
+},
+{
+  name: "Ramipril",
+  actives: ["ramipril"],
+  forms: ["2.5 mg tablet", "5 mg tablet"],
+  uses: ["hipertoniya", "ürək-damar riskinin azaldılması"],
+  dose: "Böyüklər: 2.5–10 mg/gün.",
+  cautions: ["hamiləlik", "böyrək xəstəliyi", "angioödem"],
+  side: ["quru öskürək", "baş ağrısı", "hiperkalemiya"]
+},
+{
+  name: "Losartan",
+  actives: ["losartan potassium"],
+  forms: ["50 mg tablet", "100 mg tablet"],
+  uses: ["hipertoniya", "böyrək qorunması (diabetik nefropatiya)"],
+  dose: "Böyüklər: 50–100 mg/gün.",
+  cautions: ["hamiləlik", "hiperkalemiya", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "hipotoniya", "əzələ ağrısı"]
+},
+{
+  name: "Valsartan",
+  actives: ["valsartan"],
+  forms: ["80 mg tablet", "160 mg tablet"],
+  uses: ["hipertoniya", "ürək çatışmazlığı"],
+  dose: "Böyüklər: 80–320 mg/gün.",
+  cautions: ["hamiləlik", "böyrək funksiyası pozğunluğu"],
+  side: ["baş ağrısı", "hipotoniya", "başgicəllənmə"]
+},
+{
+  name: "Amlodipine",
+  actives: ["amlodipine besylate"],
+  forms: ["5 mg tablet", "10 mg tablet"],
+  uses: ["hipertoniya", "angina"],
+  dose: "Böyüklər: 5–10 mg/gün.",
+  cautions: ["aşağı qan təzyiqi", "qaraciyər xəstəliyi"],
+  side: ["ayaqlarda şişkinlik", "başgicəllənmə", "ürək döyüntüsü"]
+},
+{
+  name: "Felodipine",
+  actives: ["felodipine"],
+  forms: ["5 mg tablet", "10 mg tablet"],
+  uses: ["hipertoniya", "angina"],
+  dose: "Böyüklər: 5–10 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "ürək ritm pozğunluğu"],
+  side: ["baş ağrısı", "ayaqlarda şişkinlik", "qızarma"]
+},
+{
+  name: "Hydrochlorothiazide",
+  actives: ["hydrochlorothiazide"],
+  forms: ["25 mg tablet"],
+  uses: ["hipertoniya", "ödem"],
+  dose: "Böyüklər: 12.5–50 mg/gün.",
+  cautions: ["elektrolit pozğunluğu", "böyrək xəstəliyi"],
+  side: ["hipokalemiya", "başgicəllənmə", "fotohəssaslıq"]
+},
+{
+  name: "Furosemide",
+  actives: ["furosemide"],
+  forms: ["40 mg tablet", "ampul (i.v.)"],
+  uses: ["ödem", "ürək çatışmazlığı", "hipertoniya"],
+  dose: "Böyüklər: 20–80 mg/gün, lazım olduqda artırılır.",
+  cautions: ["elektrolit pozğunluğu", "böyrək funksiyası"],
+  side: ["hipokalemiya", "başgicəllənmə", "susuzlaşma"]
+},
+{
+  name: "Spironolactone",
+  actives: ["spironolactone"],
+  forms: ["25 mg tablet", "100 mg tablet"],
+  uses: ["ödem", "hipertoniya", "hiperaldosteronizm"],
+  dose: "Böyüklər: 25–100 mg/gün, bölünmüş dozada.",
+  cautions: ["hiperkalemiya", "böyrək funksiyası pozğunluğu"],
+  side: ["başgicəllənmə", "əzələ zəifliyi", "döş böyüməsi (kişilərdə)"]
+},
+{
+  name: "Metoprolol",
+  actives: ["metoprolol tartrate", "metoprolol succinate"],
+  forms: ["50 mg tablet", "100 mg tablet"],
+  uses: ["hipertoniya", "angina", "ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 50–100 mg gündə 1–2 dəfə.",
+  cautions: ["bradikardiya", "astma", "ürək blokları"],
+  side: ["yorğunluq", "başgicəllənmə", "soyuq ətraflar"]
+},
+{
+  name: "Carvedilol",
+  actives: ["carvedilol"],
+  forms: ["6.25 mg tablet", "12.5 mg tablet"],
+  uses: ["ürək çatışmazlığı", "hipertoniya"],
+  dose: "Böyüklər: 6.25–25 mg gündə 2 dəfə.",
+  cautions: ["bradikardiya", "astma", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "yorğunluq", "hipotoniya"]
+},
+{
+  name: "Atenolol",
+  actives: ["atenolol"],
+  forms: ["50 mg tablet", "100 mg tablet"],
+  uses: ["hipertoniya", "angina", "ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 25–100 mg/gün.",
+  cautions: ["bradikardiya", "astma", "böyrək xəstəliyi"],
+  side: ["soyuq ətraflar", "yorğunluq", "başgicəllənmə"]
+},
+{
+  name: "Propranolol",
+  actives: ["propranolol hydrochloride"],
+  forms: ["10 mg tablet", "40 mg tablet"],
+  uses: ["hipertoniya", "migren profilaktikası", "ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 40–160 mg/gün, bölünmüş dozada.",
+  cautions: ["astma", "bradikardiya", "depressiya"],
+  side: ["yorğunluq", "başgicəllənmə", "mədə narahatlığı"]
+},
+{
+  name: "Levothyroxine",
+  actives: ["levothyroxine sodium"],
+  forms: ["50 mcg tablet", "100 mcg tablet"],
+  uses: ["hipotiroidizm"],
+  dose: "Böyüklər: 25–100 mcg/gün, fərdi olaraq tənzimlənir.",
+  cautions: ["ürək xəstəlikləri", "osteoporoz riski"],
+  side: ["sinirlilik", "ürək döyüntüsü", "arıqlama"]
+},
+{
+  name: "Omeprazole",
+  actives: ["omeprazole"],
+  forms: ["20 mg kapsul", "40 mg kapsul"],
+  uses: ["mədə turşuluğu", "qastrit", "GERD"],
+  dose: "Böyüklər: 20–40 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "uzunmüddətli istifadə osteoporoz riskini artırır"],
+  side: ["baş ağrısı", "qarın ağrısı", "ishal"]
+},
+{
+  name: "Pantoprazole",
+  actives: ["pantoprazole sodium"],
+  forms: ["20 mg tablet", "40 mg tablet"],
+  uses: ["mədə turşuluğu", "GERD", "qastrit"],
+  dose: "Böyüklər: 40 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "uzunmüddətli istifadə vitamin B12 çatışmazlığına səbəb ola bilər"],
+  side: ["baş ağrısı", "qarın ağrısı", "qəbizlik"]
+},
+{
+  name: "Esomeprazole",
+  actives: ["esomeprazole magnesium"],
+  forms: ["20 mg kapsul", "40 mg kapsul"],
+  uses: ["GERD", "mədə xorası", "turşu reflü"],
+  dose: "Böyüklər: 20–40 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "osteoporoz riski"],
+  side: ["baş ağrısı", "qarın ağrısı", "ishal"]
+},
+{
+  name: "Lansoprazole",
+  actives: ["lansoprazole"],
+  forms: ["15 mg kapsul", "30 mg kapsul"],
+  uses: ["mədə turşuluğu", "GERD", "qastrit"],
+  dose: "Böyüklər: 15–30 mg/gün.",
+  cautions: ["qaraciyər xəstəliyi", "uzunmüddətli istifadə mineral çatışmazlığına səbəb ola bilər"],
+  side: ["baş ağrısı", "qarın ağrısı", "qəbizlik"]
+},
+{
+  name: "Ranitidine",
+  actives: ["ranitidine hydrochloride"],
+  forms: ["150 mg tablet", "şərbət"],
+  uses: ["mədə turşuluğu", "qastrit", "mədə xorası"],
+  dose: "Böyüklər: 150 mg gündə 2 dəfə və ya 300 mg gecə. Uşaqlar: çəkisinə görə.",
+  cautions: ["qaraciyər xəstəliyi", "böyrək funksiyası pozğunluğu"],
+  side: ["baş ağrısı", "qarın ağrısı", "ishal"]
+},
+{
+  name: "Famotidine",
+  actives: ["famotidine"],
+  forms: ["20 mg tablet", "40 mg tablet"],
+  uses: ["mədə turşuluğu", "GERD", "mədə xorası"],
+  dose: "Böyüklər: 20–40 mg gündə 1–2 dəfə. Uşaqlar: çəkisinə görə.",
+  cautions: ["böyrək xəstəliyi"],
+  side: ["baş ağrısı", "başgicəllənmə", "qəbizlik"]
+},
+{
+  name: "Prednisone",
+  actives: ["prednisone"],
+  forms: ["5 mg tablet", "20 mg tablet"],
+  uses: ["iltihab", "autoimmun xəstəliklər", "allergik reaksiyalar"],
+  dose: "Böyüklər: 5–60 mg/gün, xəstəliyə görə dəyişir.",
+  cautions: ["diabet", "osteoporoz", "infeksiya riski"],
+  side: ["çəki artımı", "üz şişkinliyi", "yuxusuzluq"]
+},
+{
+  name: "Methylprednisolone",
+  actives: ["methylprednisolone"],
+  forms: ["4 mg tablet", "ampul (i.v.)"],
+  uses: ["iltihab", "allergik reaksiyalar", "autoimmun xəstəliklər"],
+  dose: "Böyüklər: 4–48 mg/gün, xəstəliyə görə fərqlənir.",
+  cautions: ["infeksiya riski", "diabet", "hipertoniya"],
+  side: ["baş ağrısı", "çəki artımı", "mədə narahatlığı"]
+},
+{
+  name: "Dexamethasone",
+  actives: ["dexamethasone"],
+  forms: ["0.5 mg tablet", "ampul (i.v.)"],
+  uses: ["şiddətli iltihab", "şok", "beyin ödemi"],
+  dose: "Böyüklər: 0.5–10 mg/gün, xəstəliyə görə dəyişir.",
+  cautions: ["infeksiya riski", "diabet", "psixoz tarixi"],
+  side: ["yuxusuzluq", "sinirlilik", "çəki artımı"]
+},
+{
+  name: "Hydrocortisone",
+  actives: ["hydrocortisone"],
+  forms: ["10 mg tablet", "ampul", "krem"],
+  uses: ["iltihab", "allergik reaksiyalar", "adrenal çatışmazlıq"],
+  dose: "Böyüklər: 20–240 mg/gün, bölünmüş dozada.",
+  cautions: ["infeksiya riski", "diabet", "osteoporoz"],
+  side: ["baş ağrısı", "çəki artımı", "dəri nazikləşməsi (krem)"]
+},
+{
+  name: "Montelukast",
+  actives: ["montelukast sodium"],
+  forms: ["4 mg çeynənən tablet (uşaq)", "10 mg tablet"],
+  uses: ["astma", "allergik rinit"],
+  dose: "Böyüklər: 10 mg/gün. Uşaqlar: 4–5 mg/gün.",
+  cautions: ["psixoloji yan təsirlər", "qaraciyər xəstəliyi"],
+  side: ["baş ağrısı", "yuxusuzluq", "qarın ağrısı"]
+},
+{
+  name: "Salbutamol",
+  actives: ["salbutamol sulfate"],
+  forms: ["inhaler", "şərbət", "ampul"],
+  uses: ["astma", "bronxospazm"],
+  dose: "Böyüklər: 100–200 mcg inhalasiya ilə. Uşaqlar: çəkisinə görə.",
+  cautions: ["ürək ritm pozğunluğu", "hipertoniya"],
+  side: ["titrəmə", "ürək döyüntüsü", "başgicəllənmə"]
+},
+{
+  name: "Budesonide",
+  actives: ["budesonide"],
+  forms: ["inhaler", "ampul (nebulizer)", "burun spreyi"],
+  uses: ["astma", "allergik rinit", "iltihablı bağırsaq xəstəlikləri"],
+  dose: "Böyüklər: 200–800 mcg/gün inhalasiya ilə. Uşaqlar: çəkisinə görə.",
+  cautions: ["infeksiya riski", "osteoporoz"],
+  side: ["boğazda qıcıqlanma", "səs dəyişməsi", "oral kandidiaz"]
+},
+{
+  name: "Fluticasone",
+  actives: ["fluticasone propionate"],
+  forms: ["inhaler", "burun spreyi", "krem"],
+  uses: ["astma", "allergik rinit", "dəri iltihabı"],
+  dose: "Böyüklər: 100–500 mcg/gün inhalasiya ilə. Uşaqlar: çəkisinə görə.",
+  cautions: ["infeksiya riski", "osteoporoz"],
+  side: ["boğazda qıcıqlanma", "baş ağrısı", "dəri nazikləşməsi (krem)"]
+},
+{
+  name: "Cetirizine",
+  actives: ["cetirizine hydrochloride"],
+  forms: ["10 mg tablet", "şərbət", "çeynənən tablet"],
+  uses: ["allergik rinit", "ürtiker", "qaşınma"],
+  dose: "Böyüklər: 10 mg/gün. Uşaqlar: 5 mg/gün (6 yaşdan yuxarı).",
+  cautions: ["böyrək xəstəliyi", "yaşlılarda ehtiyatla"],
+  side: ["yuxululuq", "baş ağrısı", "quru ağız"]
+},
+{
+  name: "Loratadine",
+  actives: ["loratadine"],
+  forms: ["10 mg tablet", "şərbət", "çeynənən tablet"],
+  uses: ["allergik rinit", "ürtiker"],
+  dose: "Böyüklər: 10 mg/gün. Uşaqlar: 5 mg/gün (2–12 yaş).",
+  cautions: ["qaraciyər xəstəliyi"],
+  side: ["baş ağrısı", "yuxululuq (nadir)", "sinirlilik (uşaqlarda)"]
+},
+{
+  name: "Fexofenadine",
+  actives: ["fexofenadine hydrochloride"],
+  forms: ["120 mg tablet", "180 mg tablet", "şərbət"],
+  uses: ["allergik rinit", "ürtiker"],
+  dose: "Böyüklər: 120–180 mg/gün. Uşaqlar: 30–60 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "yaşlılarda ehtiyatla"],
+  side: ["baş ağrısı", "yuxusuzluq", "başgicəllənmə"]
+},
+{
+  name: "Diphenhydramine",
+  actives: ["diphenhydramine hydrochloride"],
+  forms: ["25 mg tablet", "şərbət", "ampul"],
+  uses: ["allergiya", "yuxusuzluq", "qıcıqlanma"],
+  dose: "Böyüklər: 25–50 mg hər 6–8 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["yaşlılarda yuxululuq", "astma", "glaukoma"],
+  side: ["yuxululuq", "quru ağız", "başgicəllənmə"]
+},
+{
+  name: "Amoxicillin/Clavulanate",
+  actives: ["amoxicillin", "clavulanic acid"],
+  forms: ["500/125 mg tablet", "şərbət"],
+  uses: ["bakterial infeksiyalar", "tənəffüs yolları infeksiyaları", "sidik yolları infeksiyası"],
+  dose: "Böyüklər: 500/125 mg hər 8 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["penisilin allergiyası", "qaraciyər xəstəliyi"],
+  side: ["ishal", "qarın ağrısı", "dəri səpgisi"]
+},
+{
+  name: "Cephalexin",
+  actives: ["cephalexin"],
+  forms: ["250 mg kapsul", "500 mg kapsul", "şərbət"],
+  uses: ["dəri infeksiyaları", "sidik yolları infeksiyası", "boğaz ağrısı"],
+  dose: "Böyüklər: 250–500 mg hər 6 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["cefalosporin allergiyası", "böyrək xəstəliyi"],
+  side: ["ishal", "qarın ağrısı", "baş ağrısı"]
+},
+{
+  name: "Clindamycin",
+  actives: ["clindamycin hydrochloride"],
+  forms: ["150 mg kapsul", "300 mg kapsul", "ampul", "gel"],
+  uses: ["sümük infeksiyaları", "dəri infeksiyaları", "diş infeksiyaları"],
+  dose: "Böyüklər: 150–300 mg hər 6 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["qaraciyər xəstəliyi", "bağırsaq xəstəlikləri"],
+  side: ["ishal", "qarın ağrısı", "dəri səpgisi"]
+},
+{
+  name: "Doxycycline",
+  actives: ["doxycycline hyclate"],
+  forms: ["100 mg kapsul", "tablet"],
+  uses: ["akne", "bronxit", "cinsi yolla keçən infeksiyalar"],
+  dose: "Böyüklər: 100 mg gündə 1–2 dəfə. Uşaqlar: 8 yaşdan yuxarı, çəkisinə görə.",
+  cautions: ["hamiləlik", "uşaqlarda diş rəngi dəyişməsi"],
+  side: ["fotohəssaslıq", "ürəkbulanma", "ishal"]
+},
+{
+  name: "Tetracycline",
+  actives: ["tetracycline hydrochloride"],
+  forms: ["250 mg kapsul", "500 mg kapsul"],
+  uses: ["akne", "tənəffüs yolları infeksiyaları", "cinsi yolla keçən infeksiyalar"],
+  dose: "Böyüklər: 250–500 mg hər 6 saatda. Uşaqlar: 8 yaşdan yuxarı, çəkisinə görə.",
+  cautions: ["hamiləlik", "qaraciyər xəstəliyi"],
+  side: ["fotohəssaslıq", "qarın ağrısı", "diş rəngi dəyişməsi"]
+},
+{
+  name: "Nitrofurantoin",
+  actives: ["nitrofurantoin"],
+  forms: ["100 mg kapsul", "şərbət"],
+  uses: ["sidik yolları infeksiyası"],
+  dose: "Böyüklər: 100 mg gündə 2 dəfə. Uşaqlar: çəkisinə görə.",
+  cautions: ["böyrək funksiyası pozğunluğu", "hamiləlikdə ehtiyatla"],
+  side: ["ürəkbulanma", "baş ağrısı", "qarın ağrısı"]
+},
+{
+  name: "Metronidazole",
+  actives: ["metronidazole"],
+  forms: ["250 mg tablet", "500 mg tablet", "ampul", "şərbət"],
+  uses: ["anaerob bakterial infeksiyalar", "vaginit", "bağırsaq infeksiyaları"],
+  dose: "Böyüklər: 500 mg hər 8 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["alkoqol istifadəsi", "qaraciyər xəstəliyi"],
+  side: ["metal dad", "ürəkbulanma", "baş ağrısı"]
+},
+{
+  name: "Trimethoprim/Sulfamethoxazole",
+  actives: ["trimethoprim", "sulfamethoxazole"],
+  forms: ["400/80 mg tablet", "800/160 mg tablet", "şərbət"],
+  uses: ["sidik yolları infeksiyası", "bronxit", "dəri infeksiyaları"],
+  dose: "Böyüklər: 800/160 mg hər 12 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["böyrək və qaraciyər xəstəlikləri", "fol turşusu çatışmazlığı"],
+  side: ["ürəkbulanma", "baş ağrısı", "dəri səpgisi"]
+},
+{
+  name: "Warfarin",
+  actives: ["warfarin sodium"],
+  forms: ["2 mg tablet", "5 mg tablet"],
+  uses: ["qan laxtalanmasının qarşısını alma", "tromboz profilaktikası"],
+  dose: "Böyüklər: fərdi olaraq INR-a əsasən tənzimlənir.",
+  cautions: ["qanaxma riski", "qaraciyər xəstəliyi", "hamiləlik"],
+  side: ["qanaxma", "baş ağrısı", "dəri səpgisi"]
+},
+{
+  name: "Heparin",
+  actives: ["heparin sodium"],
+  forms: ["ampul (i.v./s.c.)"],
+  uses: ["tromboz profilaktikası", "emboliyanın müalicəsi"],
+  dose: "Böyüklər: 5000 IU hər 8–12 saatda s.c. və ya i.v. infuziya ilə.",
+  cautions: ["qanaxma riski", "trombositopeniya"],
+  side: ["qanaxma", "injeksiya yerində ağrı", "osteoporoz (uzunmüddətli istifadə)"]
+},
+{
+  name: "Enoxaparin",
+  actives: ["enoxaparin sodium"],
+  forms: ["ampul (s.c.)"],
+  uses: ["tromboz profilaktikası", "dərin ven trombozu", "miokard infarktı"],
+  dose: "Böyüklər: 40 mg/gün profilaktik, 1 mg/kg hər 12 saatda müalicəvi.",
+  cautions: ["qanaxma riski", "böyrək funksiyası pozğunluğu"],
+  side: ["qanaxma", "injeksiya yerində hematoma", "baş ağrısı"]
+},
+{
+  name: "Clopidogrel",
+  actives: ["clopidogrel bisulfate"],
+  forms: ["75 mg tablet"],
+  uses: ["qan durultma", "infarkt və insult profilaktikası"],
+  dose: "Böyüklər: 75 mg/gün.",
+  cautions: ["qanaxma riski", "qaraciyər xəstəliyi"],
+  side: ["qanaxma", "qarın ağrısı", "başgicəllənmə"]
+},
+{
+  name: "Aspirin",
+  actives: ["acetylsalicylic acid"],
+  forms: ["81 mg tablet", "325 mg tablet"],
+  uses: ["ağrı", "iltihab", "qan durultma"],
+  dose: "Böyüklər: 81 mg/gün profilaktik, 325–650 mg hər 4–6 saatda ağrı üçün.",
+  cautions: ["qanaxma riski", "mədə xəstəlikləri", "uşaqlarda Rey sindromu riski"],
+  side: ["mədə ağrısı", "qanaxma", "allergik reaksiyalar"]
+},
+{
+  name: "Insulin",
+  actives: ["insulin human", "insulin analogları"],
+  forms: ["ampul", "pen", "şpris"],
+  uses: ["1-ci və 2-ci tip şəkərli diabet"],
+  dose: "Fərdi olaraq qlükoza səviyyəsinə və yemək rejiminə əsasən tənzimlənir.",
+  cautions: ["hipoglisemiya", "doza səhvləri"],
+  side: ["hipoglisemiya", "başgicəllənmə", "titrəmə"]
+},
+{
+  name: "Sitagliptin",
+  actives: ["sitagliptin phosphate"],
+  forms: ["100 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 100 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "pankreatit riski"],
+  side: ["baş ağrısı", "qarın ağrısı", "yuxululuq"]
+},
+{
+  name: "Saxagliptin",
+  actives: ["saxagliptin"],
+  forms: ["5 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 2.5–5 mg/gün.",
+  cautions: ["pankreatit", "ürək çatışmazlığı riski"],
+  side: ["baş ağrısı", "infeksiya riski", "yuxululuq"]
+},
+{
+  name: "Empagliflozin",
+  actives: ["empagliflozin"],
+  forms: ["10 mg tablet", "25 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet", "ürək çatışmazlığı", "böyrək xəstəliyi"],
+  dose: "Böyüklər: 10–25 mg/gün.",
+  cautions: ["böyrək funksiyası pozğunluğu", "dehidratasiya", "genital infeksiyalar riski"],
+  side: ["tez-tez sidiyə getmə", "susuzluq", "başgicəllənmə"]
+},
+{
+  name: "Canagliflozin",
+  actives: ["canagliflozin"],
+  forms: ["100 mg tablet", "300 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet", "ürək-damar riskinin azaldılması"],
+  dose: "Böyüklər: 100–300 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "ayaq amputasiyası riski", "hipotoniya"],
+  side: ["tez-tez sidiyə getmə", "maya itirilməsi", "genital infeksiyalar"]
+},
+{
+  name: "Alendronate",
+  actives: ["alendronate sodium"],
+  forms: ["70 mg tablet"],
+  uses: ["osteoporoz", "Paget xəstəliyi"],
+  dose: "Böyüklər: 70 mg həftədə 1 dəfə.",
+  cautions: ["qida borusu xəstəlikləri", "hipokalsemiya"],
+  side: ["qarın ağrısı", "qida borusunda qıcıqlanma", "əzələ ağrısı"]
+},
+{
+  name: "Risedronate",
+  actives: ["risedronate sodium"],
+  forms: ["35 mg tablet"],
+  uses: ["osteoporoz", "sümük sıxlığının qorunması"],
+  dose: "Böyüklər: 35 mg həftədə 1 dəfə.",
+  cautions: ["qida borusu xəstəlikləri", "hipokalsemiya"],
+  side: ["qarın ağrısı", "baş ağrısı", "əzələ ağrısı"]
+},
+{
+  name: "Levocetirizine",
+  actives: ["levocetirizine dihydrochloride"],
+  forms: ["5 mg tablet", "şərbət"],
+  uses: ["allergik rinit", "ürtiker"],
+  dose: "Böyüklər: 5 mg/gün. Uşaqlar: 2.5–5 mg/gün.",
+  cautions: ["böyrək xəstəliyi"],
+  side: ["yuxululuq", "baş ağrısı", "quru ağız"]
+},
+{
+  name: "Ropinirole",
+  actives: ["ropinirole hydrochloride"],
+  forms: ["0.25 mg tablet", "1 mg tablet"],
+  uses: ["Parkinson xəstəliyi", "narahat ayaq sindromu"],
+  dose: "Böyüklər: 0.25–4 mg/gün, fərdi olaraq artırılır.",
+  cautions: ["psixoz", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "yuxululuq", "halüsinasiyalar"]
+},
+{
+  name: "Pramipexole",
+  actives: ["pramipexole dihydrochloride"],
+  forms: ["0.125 mg tablet", "0.5 mg tablet"],
+  uses: ["Parkinson xəstəliyi", "narahat ayaq sindromu"],
+  dose: "Böyüklər: 0.125–1.5 mg/gün, fərdi olaraq artırılır.",
+  cautions: ["psixoz", "böyrək xəstəliyi"],
+  side: ["başgicəllənmə", "halüsinasiyalar", "yuxululuq"]
+},
+{
+  name: "Gabapentin",
+  actives: ["gabapentin"],
+  forms: ["300 mg kapsul", "600 mg tablet"],
+  uses: ["sinir ağrısı", "epilepsiya"],
+  dose: "Böyüklər: 300–1800 mg/gün, bölünmüş dozada.",
+  cautions: ["böyrək xəstəliyi", "depressiya tarixi"],
+  side: ["yuxululuq", "başgicəllənmə", "çəki artımı"]
+},
+{
+  name: "Pregabalin",
+  actives: ["pregabalin"],
+  forms: ["75 mg kapsul", "150 mg kapsul"],
+  uses: ["sinir ağrısı", "epilepsiya", "narahatlıq pozuntusu"],
+  dose: "Böyüklər: 150–600 mg/gün, bölünmüş dozada.",
+  cautions: ["böyrək xəstəliyi", "alkoqol istifadəsi"],
+  side: ["başgicəllənmə", "yuxululuq", "çəki artımı"]
+},
+{
+  name: "Sertraline",
+  actives: ["sertraline hydrochloride"],
+  forms: ["50 mg tablet", "100 mg tablet"],
+  uses: ["depressiya", "panik pozuntu", "obsessiv-kompulsiv pozuntu"],
+  dose: "Böyüklər: 50–200 mg/gün.",
+  cautions: ["intihar düşüncələri", "qaraciyər xəstəliyi"],
+  side: ["ürəkbulanma", "baş ağrısı", "yuxusuzluq"]
+},
+{
+  name: "Fluoxetine",
+  actives: ["fluoxetine hydrochloride"],
+  forms: ["20 mg kapsul", "şərbət"],
+  uses: ["depressiya", "panik pozuntu", "obsessiv-kompulsiv pozuntu"],
+  dose: "Böyüklər: 20–60 mg/gün. Uşaqlar: 10–20 mg/gün.",
+  cautions: ["intihar düşüncələri", "qaraciyər xəstəliyi"],
+  side: ["ürəkbulanma", "yuxusuzluq", "seksual disfunksiya"]
+},
+{
+  name: "Escitalopram",
+  actives: ["escitalopram oxalate"],
+  forms: ["10 mg tablet", "şərbət"],
+  uses: ["depressiya", "narahatlıq pozuntusu"],
+  dose: "Böyüklər: 10–20 mg/gün. Uşaqlar: 10 mg/gün (12 yaşdan yuxarı).",
+  cautions: ["intihar düşüncələri", "QT uzanması"],
+  side: ["baş ağrısı", "yuxusuzluq", "ürəkbulanma"]
+},
+{
+  name: "Citalopram",
+  actives: ["citalopram hydrobromide"],
+  forms: ["20 mg tablet", "şərbət"],
+  uses: ["depressiya", "panik pozuntu"],
+  dose: "Böyüklər: 20–40 mg/gün.",
+  cautions: ["QT uzanması", "qaraciyər xəstəliyi"],
+  side: ["baş ağrısı", "yuxululuq", "ürəkbulanma"]
+},
+{
+  name: "Paroxetine",
+  actives: ["paroxetine hydrochloride"],
+  forms: ["20 mg tablet", "şərbət"],
+  uses: ["depressiya", "panik pozuntu", "sosial fobiya"],
+  dose: "Böyüklər: 20–50 mg/gün.",
+  cautions: ["intihar düşüncələri", "antidepressant kəsilmə sindromu"],
+  side: ["yuxululuq", "qəbizlik", "seksual disfunksiya"]
+},
+{
+  name: "Diazepam",
+  actives: ["diazepam"],
+  forms: ["5 mg tablet", "ampul", "şam"],
+  uses: ["narahatlıq", "sakitləşdirmə", "epileptik tutmalar"],
+  dose: "Böyüklər: 2–10 mg gündə 2–4 dəfə. Uşaqlar: çəkisinə görə.",
+  cautions: ["alkoqol istifadəsi", "nəfəs alma problemləri"],
+  side: ["yuxululuq", "başgicəllənmə", "koordinasiya pozğunluğu"]
+},
+{
+  name: "Lorazepam",
+  actives: ["lorazepam"],
+  forms: ["1 mg tablet", "2 mg tablet", "ampul"],
+  uses: ["narahatlıq", "epileptik tutmalar", "yuxusuzluq"],
+  dose: "Böyüklər: 1–4 mg/gün bölünmüş dozada.",
+  cautions: ["nəfəs alma problemləri", "qaraciyər xəstəliyi"],
+  side: ["yuxululuq", "başgicəllənmə", "unutqanlıq"]
+},
+{
+  name: "Clonazepam",
+  actives: ["clonazepam"],
+  forms: ["0.5 mg tablet", "1 mg tablet"],
+  uses: ["epilepsiya", "panik pozuntu"],
+  dose: "Böyüklər: 0.5–2 mg gündə 1–2 dəfə. Uşaqlar: çəkisinə görə.",
+  cautions: ["nəfəs alma problemləri", "alkoqol istifadəsi"],
+  side: ["yuxululuq", "başgicəllənmə", "koordinasiya pozğunluğu"]
+},
+{
+  name: "Alprazolam",
+  actives: ["alprazolam"],
+  forms: ["0.25 mg tablet", "0.5 mg tablet"],
+  uses: ["narahatlıq", "panik pozuntu"],
+  dose: "Böyüklər: 0.25–0.5 mg gündə 2–3 dəfə.",
+  cautions: ["alkoqol istifadəsi", "asılılıq riski"],
+  side: ["yuxululuq", "başgicəllənmə", "unutqanlıq"]
+},
+{
+  name: "Zolpidem",
+  actives: ["zolpidem tartrate"],
+  forms: ["5 mg tablet", "10 mg tablet"],
+  uses: ["yuxusuzluq"],
+  dose: "Böyüklər: 5–10 mg yatmazdan əvvəl.",
+  cautions: ["yaşlılarda ehtiyatla", "nəfəs alma problemləri"],
+  side: ["yuxululuq", "halüsinasiyalar", "gecə davranış pozuntuları"]
+},
+{
+  name: "Tramadol",
+  actives: ["tramadol hydrochloride"],
+  forms: ["50 mg kapsul", "100 mg tablet", "ampul"],
+  uses: ["orta və güclü ağrılar"],
+  dose: "Böyüklər: 50–100 mg hər 4–6 saatda, maksimum 400 mg/gün.",
+  cautions: ["epilepsiya", "alkoqol istifadəsi"],
+  side: ["başgicəllənmə", "ürəkbulanma", "qəbizlik"]
+},
+{
+  name: "Codeine",
+  actives: ["codeine phosphate"],
+  forms: ["15 mg tablet", "şərbət", "ampul"],
+  uses: ["ağrı", "öskürək", "ishal"],
+  dose: "Böyüklər: 15–60 mg hər 4–6 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["nəfəs alma problemləri", "asılılıq riski", "alkoqol istifadəsi"],
+  side: ["yuxululuq", "qəbizlik", "başgicəllənmə"]
+},
+{
+  name: "Morphine",
+  actives: ["morphine sulfate"],
+  forms: ["10 mg tablet", "ampul", "şam"],
+  uses: ["şiddətli ağrı", "xərçəng ağrısı", "postoperativ ağrı"],
+  dose: "Böyüklər: 10–30 mg hər 4 saatda. Uşaqlar: çəkisinə görə.",
+  cautions: ["nəfəs alma problemləri", "asılılıq riski", "qaraciyər və böyrək xəstəlikləri"],
+  side: ["yuxululuq", "qəbizlik", "ürəkbulanma"]
+},
+{
+  name: "Hydrocodone",
+  actives: ["hydrocodone bitartrate"],
+  forms: ["5 mg tablet", "şərbət"],
+  uses: ["orta və güclü ağrılar", "öskürək"],
+  dose: "Böyüklər: 5–10 mg hər 4–6 saatda. Uşaqlar: yalnız xüsusi hallarda.",
+  cautions: ["asılılıq riski", "nəfəs alma problemləri", "alkoqol istifadəsi"],
+  side: ["yuxululuq", "başgicəllənmə", "qəbizlik"]
+},
+{
+  name: "Oxycodone",
+  actives: ["oxycodone hydrochloride"],
+  forms: ["5 mg tablet", "10 mg kapsul", "ampul"],
+  uses: ["şiddətli ağrı", "xərçəng ağrısı"],
+  dose: "Böyüklər: 5–15 mg hər 4–6 saatda. Uşaqlar: istifadə məhduddur.",
+  cautions: ["asılılıq riski", "nəfəs alma problemləri", "alkoqol istifadəsi"],
+  side: ["yuxululuq", "qəbizlik", "başgicəllənmə"]
+},
+{
+  name: "Prednisolone",
+  actives: ["prednisolone"],
+  forms: ["5 mg tablet", "şərbət", "ampul"],
+  uses: ["iltihab", "autoimmun xəstəliklər", "allergik reaksiyalar"],
+  dose: "Böyüklər: 5–60 mg/gün, xəstəliyə görə dəyişir.",
+  cautions: ["diabet", "infeksiya riski", "osteoporoz"],
+  side: ["çəki artımı", "üz şişkinliyi", "yuxusuzluq"]
+},
+{
+  name: "Mometasone",
+  actives: ["mometasone furoate"],
+  forms: ["burun spreyi", "dəri kremi", "inhaler"],
+  uses: ["allergik rinit", "astma", "dəri iltihabı"],
+  dose: "Böyüklər: 1–2 püskürmə/gün (burun), gündəlik tətbiq (krem).",
+  cautions: ["infeksiya riski", "uzunmüddətli istifadə"],
+  side: ["burun qıcıqlanması", "dəri nazikləşməsi", "boğaz ağrısı"]
+},
+{
+  name: "Beclomethasone",
+  actives: ["beclomethasone dipropionate"],
+  forms: ["inhaler", "burun spreyi"],
+  uses: ["astma", "allergik rinit"],
+  dose: "Böyüklər: 100–400 mcg/gün inhalasiya ilə. Uşaqlar: çəkisinə görə.",
+  cautions: ["infeksiya riski", "osteoporoz"],
+  side: ["boğazda qıcıqlanma", "səs dəyişməsi", "oral kandidiaz"]
+},
+{
+  name: "Salmeterol",
+  actives: ["salmeterol xinafoate"],
+  forms: ["inhaler", "ampul"],
+  uses: ["astma", "xroniki obstruktiv ağciyər xəstəliyi (KOAH)"],
+  dose: "Böyüklər: 50 mcg hər 12 saatda. Uşaqlar: 4 yaşdan yuxarı.",
+  cautions: ["monoterapiya ilə astma riski", "ürək ritm pozğunluğu"],
+  side: ["titrəmə", "ürək döyüntüsü", "başgicəllənmə"]
+},
+{
+  name: "Formoterol",
+  actives: ["formoterol fumarate"],
+  forms: ["inhaler", "nebulizer ampul"],
+  uses: ["astma", "KOAH"],
+  dose: "Böyüklər: 12 mcg hər 12 saatda. Uşaqlar: 6 yaşdan yuxarı.",
+  cautions: ["monoterapiya ilə astma riski", "ürək xəstəlikləri"],
+  side: ["titrəmə", "baş ağrısı", "ürək döyüntüsü"]
+},
+{
+  name: "Tiotropium",
+  actives: ["tiotropium bromide"],
+  forms: ["inhaler (Spiriva)"],
+  uses: ["KOAH", "astma"],
+  dose: "Böyüklər: 18 mcg/gün inhalasiya ilə.",
+  cautions: ["glaukoma", "sidik ifrazında çətinlik"],
+  side: ["quru ağız", "başgicəllənmə", "boğazda qıcıqlanma"]
+},
+{
+  name: "Methotrexate",
+  actives: ["methotrexate sodium"],
+  forms: ["2.5 mg tablet", "ampul (i.v.)"],
+  uses: ["romatoid artrit", "psoriaz", "xərçəng müalicəsi"],
+  dose: "Böyüklər: 7.5–25 mg həftədə 1 dəfə. Doza xəstəliyə görə dəyişir.",
+  cautions: ["qaraciyər və böyrək xəstəlikləri", "hamiləlik", "infeksiya riski"],
+  side: ["ürəkbulanma", "qaraciyər fermentlərinin yüksəlməsi", "dəri səpgisi"]
+},
+{
+  name: "Omeprazole/Sodium bicarbonate",
+  actives: ["omeprazole", "sodium bicarbonate"],
+  forms: ["20/1100 mg kapsul"],
+  uses: ["mədə turşuluğu", "GERD", "qastrit"],
+  dose: "Böyüklər: 20/1100 mg gündə 1 dəfə, yeməkdən əvvəl.",
+  cautions: ["hipomagnezemiya", "osteoporoz riski", "qaraciyər xəstəliyi"],
+  side: ["baş ağrısı", "qarın ağrısı", "ishal"]
+},
+{
+  name: "Montelukast/Sodium",
+  actives: ["montelukast sodium"],
+  forms: ["4 mg çeynənən tablet", "10 mg tablet"],
+  uses: ["astma", "allergik rinit"],
+  dose: "Böyüklər: 10 mg/gün. Uşaqlar: 4–5 mg/gün.",
+  cautions: ["psixoloji yan təsirlər", "qaraciyər xəstəliyi"],
+  side: ["baş ağrısı", "yuxusuzluq", "qarın ağrısı"]
+},
+{
+  name: "Hydroxyzine",
+  actives: ["hydroxyzine hydrochloride"],
+  forms: ["25 mg tablet", "şərbət", "ampul"],
+  uses: ["narahatlıq", "allergiya", "yuxusuzluq"],
+  dose: "Böyüklər: 25–100 mg/gün bölünmüş dozada. Uşaqlar: çəkisinə görə.",
+  cautions: ["yaşlılarda ehtiyatla", "qaraciyər xəstəliyi"],
+  side: ["yuxululuq", "quru ağız", "başgicəllənmə"]
+},
+{
+  name: "Levothyroxine sodium",
+  actives: ["levothyroxine sodium"],
+  forms: ["50 mcg tablet", "100 mcg tablet"],
+  uses: ["hipotiroidizm"],
+  dose: "Böyüklər: 25–100 mcg/gün, fərdi olaraq tənzimlənir.",
+  cautions: ["ürək xəstəlikləri", "osteoporoz riski"],
+  side: ["sinirlilik", "ürək döyüntüsü", "arıqlama"]
+},
+{
+  name: "Labetalol",
+  actives: ["labetalol hydrochloride"],
+  forms: ["100 mg tablet", "ampul"],
+  uses: ["hipertoniya", "hamiləliyə bağlı hipertoniya"],
+  dose: "Böyüklər: 100–400 mg gündə 2 dəfə. Ampul: i.v. olaraq tənzimlənir.",
+  cautions: ["bradikardiya", "astma", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "yorğunluq", "ürək döyüntüsü"]
+},
+{
+  name: "Nicorandil",
+  actives: ["nicorandil"],
+  forms: ["10 mg tablet", "20 mg tablet"],
+  uses: ["angina", "ürək-damar xəstəlikləri"],
+  dose: "Böyüklər: 10–20 mg gündə 2 dəfə.",
+  cautions: ["hipotoniya", "mədə xorası riski"],
+  side: ["baş ağrısı", "qızarma", "qarın ağrısı"]
+},
+{
+  name: "Diltiazem",
+  actives: ["diltiazem hydrochloride"],
+  forms: ["60 mg tablet", "ampul"],
+  uses: ["hipertoniya", "angina", "ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 180–360 mg/gün bölünmüş dozada.",
+  cautions: ["bradikardiya", "ürək blokları", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "ayaqlarda şişkinlik", "qəbizlik"]
+},
+{
+  name: "Verapamil",
+  actives: ["verapamil hydrochloride"],
+  forms: ["80 mg tablet", "ampul"],
+  uses: ["ürək ritm pozğunluğu", "angina", "hipertoniya"],
+  dose: "Böyüklər: 240–480 mg/gün bölünmüş dozada.",
+  cautions: ["bradikardiya", "ürək blokları", "qaraciyər xəstəliyi"],
+  side: ["başgicəllənmə", "qəbizlik", "ürək döyüntüsü"]
+},
+{
+  name: "Clonidine",
+  actives: ["clonidine hydrochloride"],
+  forms: ["0.1 mg tablet", "0.2 mg tablet", "ampul"],
+  uses: ["hipertoniya", "narahatlıq", "yuxusuzluq (off-label)"],
+  dose: "Böyüklər: 0.1–0.3 mg gündə 2 dəfə.",
+  cautions: ["depressiya", "bradikardiya", "geri çəkilmə sindromu"],
+  side: ["yuxululuq", "quru ağız", "başgicəllənmə"]
+},
+{
+  name: "Dapagliflozin",
+  actives: ["dapagliflozin"],
+  forms: ["10 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet", "ürək çatışmazlığı", "xroniki böyrək xəstəliyi"],
+  dose: "Böyüklər: 10 mg/gün.",
+  cautions: ["böyrək funksiyası pozğunluğu", "genital infeksiyalar", "hipotoniya"],
+  side: ["tez-tez sidiyə getmə", "susuzluq", "başgicəllənmə"]
+},
+{
+  name: "Ertugliflozin",
+  actives: ["ertugliflozin"],
+  forms: ["5 mg tablet", "15 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 5–15 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "genital infeksiyalar", "hipotoniya"],
+  side: ["tez-tez sidiyə getmə", "ürəkbulanma", "baş ağrısı"]
+},
+{
+  name: "Bexagliflozin",
+  actives: ["bexagliflozin"],
+  forms: ["20 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet"],
+  dose: "Böyüklər: 20 mg/gün.",
+  cautions: ["böyrək funksiyası pozğunluğu", "infeksiya riski"],
+  side: ["tez-tez sidiyə getmə", "susuzluq", "başgicəllənmə"]
+},
+{
+  name: "Sotagliflozin",
+  actives: ["sotagliflozin"],
+  forms: ["200 mg tablet", "400 mg tablet"],
+  uses: ["2-ci tip şəkərli diabet", "ürək çatışmazlığı"],
+  dose: "Böyüklər: 200–400 mg/gün.",
+  cautions: ["böyrək xəstəliyi", "genital infeksiyalar"],
+  side: ["tez-tez sidiyə getmə", "qarın ağrısı", "başgicəllənmə"]
+},
+{
+  name: "Budesonide/Formoterol",
+  actives: ["budesonide", "formoterol"],
+  forms: ["inhaler (160/4.5 mcg)", "nebulizer ampul"],
+  uses: ["astma", "KOAH"],
+  dose: "Böyüklər: 2 inhalasiya gündə 2 dəfə.",
+  cautions: ["infeksiya riski", "osteoporoz", "ürək ritm pozğunluğu"],
+  side: ["boğazda qıcıqlanma", "səs dəyişməsi", "titrəmə"]
+},
+{
+  name: "Fluticasone/Salmeterol",
+  actives: ["fluticasone", "salmeterol"],
+  forms: ["inhaler (250/50 mcg)", "diskus"],
+  uses: ["astma", "KOAH"],
+  dose: "Böyüklər: 1 inhalasiya gündə 2 dəfə.",
+  cautions: ["infeksiya riski", "osteoporoz", "ürək xəstəlikləri"],
+  side: ["boğazda qıcıqlanma", "baş ağrısı", "ürək döyüntüsü"]
+},
+{
+  name: "Amiodarone",
+  actives: ["amiodarone hydrochloride"],
+  forms: ["200 mg tablet", "ampul"],
+  uses: ["ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 200–400 mg/gün. Yükləmə dozası fərqli ola bilər.",
+  cautions: ["qaraciyər və ağciyər toksikliyi", "tiroid pozğunluğu"],
+  side: ["başgicəllənmə", "fotohəssaslıq", "ürək ritm pozğunluğu"]
+},
+{
+  name: "Digoxin",
+  actives: ["digoxin"],
+  forms: ["0.25 mg tablet", "ampul"],
+  uses: ["ürək çatışmazlığı", "ürək ritm pozğunluğu"],
+  dose: "Böyüklər: 0.125–0.25 mg/gün.",
+  cautions: ["doza həssaslığı", "elektrolit pozğunluğu"],
+  side: ["ürək ritm pozğunluğu", "başgicəllənmə", "görmə pozğunluğu"]
+},
+{
+  name: "Rivaroxaban",
+  actives: ["rivaroxaban"],
+  forms: ["10 mg tablet", "20 mg tablet"],
+  uses: ["qan laxtalanmasının qarşısını alma", "tromboz profilaktikası"],
+  dose: "Böyüklər: 10–20 mg/gün, göstərişə görə.",
+  cautions: ["qanaxma riski", "qaraciyər xəstəliyi"],
+  side: ["qanaxma", "baş ağrısı", "qarın ağrısı"]
+},
+{
+  name: "Apixaban",
+  actives: ["apixaban"],
+  forms: ["2.5 mg tablet", "5 mg tablet"],
+  uses: ["qan durultma", "tromboz profilaktikası"],
+  dose: "Böyüklər: 2.5–5 mg gündə 2 dəfə.",
+  cautions: ["qanaxma riski", "qaraciyər xəstəliyi"],
+  side: ["qanaxma", "başgicəllənmə", "ürəkbulanma"]
+}
+
+
+];
+
+const CONDITIONS = [
+  {
+    name: "Qrip",
+    symptoms: ["Baş ağrısı", "Qızdırma", "Boğaz ağrısı", "Öskürək"],
+    recommend: ["Paracetamol", "Ibuprofen", "Vitamin C"]
+  },
+  {
+    name: "Miqren",
+    symptoms: ["Baş ağrısı", "Ürəkbulanma", "Yorğunluq"],
+    recommend: ["Paracetamol", "Ibuprofen", "Aspirin"]
+  },
+  {
+    name: "Angina",
+    symptoms: ["Boğaz ağrısı", "Qızdırma", "Udqunma çətinliyi"],
+    recommend: ["Amoxicillin", "Ibuprofen", "Paracetamol"]
+  },
+  {
+    name: "Bronxit",
+    symptoms: ["Öskürək", "Qızdırma", "Sinə ağrısı"],
+    recommend: ["Amoxicillin", "Azithromycin", "Paracetamol"]
+  },
+  {
+    name: "Astma",
+    symptoms: ["Təngnəfəslik", "Öskürək", "Sinə ağrısı"],
+    recommend: ["Salbutamol", "Montelukast", "Flutikazon"]
+  },
+  {
+    name: "Mədə Xorası",
+    symptoms: ["Qarın ağrısı", "Ürəkbulanma", "Qusma"],
+    recommend: ["Omeprazole", "Metronidazole", "Ranitidine"]
+  },
+  {
+    name: "Allergik Rinit",
+    symptoms: ["Burun axması", "Asqırma", "Qaşınma"],
+    recommend: ["Cetirizine", "Loratadine", "Flutikazon"]
+  },
+  {
+    name: "Hipertoniya",
+    symptoms: ["Baş ağrısı", "Yorğunluq", "Ürək döyüntüsü"],
+    recommend: ["Amlodipine", "Lisinopril", "Bisoprolol"]
+  },
+  {
+    name: "Şəkərli Diabet",
+    symptoms: ["Yorğunluq", "Çəki itkisi", "Çoxlu sidiyə çıxma"],
+    recommend: ["Metformin", "Insulin", "Glipizide"]
+  },
+  {
+    name: "Epilepsiya",
+    symptoms: ["Huşsuzluq", "Əl titrəməsi", "Qıcıqlanma"],
+    recommend: ["Carbamazepine", "Valproate", "Clonazepam"]
+  },
+  {
+    name: "Sinüzit",
+    symptoms: ["Baş ağrısı", "Burun axması", "Qızdırma"],
+    recommend: ["Amoxicillin", "Ibuprofen", "Paracetamol"]
+  },
+  {
+    name: "Faringit",
+    symptoms: ["Boğaz ağrısı", "Udqunma çətinliyi", "Qızdırma"],
+    recommend: ["Azithromycin", "Paracetamol", "Ibuprofen"]
+  },
+  {
+    name: "Otit",
+    symptoms: ["Qulaq ağrısı", "Qızdırma", "Qaş ağrısı"],
+    recommend: ["Amoxicillin", "Ibuprofen", "Paracetamol"]
+  },
+  {
+    name: "Pnevmoniya",
+    symptoms: ["Öskürək", "Qızdırma", "Sinə ağrısı"],
+    recommend: ["Azithromycin", "Amoxicillin", "Paracetamol"]
+  },
+  {
+    name: "Gastrit",
+    symptoms: ["Qarın ağrısı", "Ürəkbulanma", "Qusma"],
+    recommend: ["Omeprazole", "Ranitidine", "Paracetamol"]
+  },
+  {
+    name: "Dermatit",
+    symptoms: ["Qaşınma", "Dəri səpgisi", "Qızartı"],
+    recommend: ["Cetirizine", "Loratadine", "Flutikazon"]
+  },
+  {
+    name: "Nevralgiya",
+    symptoms: ["Baş ağrısı", "Sinə ağrısı", "Əl titrəməsi"],
+    recommend: ["Ibuprofen", "Paracetamol", "Aspirin"]
+  },
+  {
+    name: "Artrit",
+    symptoms: ["Oynaq ağrısı", "Şişkinlik", "Yorğunluq"],
+    recommend: ["Ibuprofen", "Paracetamol", "Methotrexate"]
+  },
+  {
+    name: "Anemiya",
+    symptoms: ["Yorğunluq", "Baş gicəllənməsi", "Ağ dərili olmaq"],
+    recommend: ["Dəmir preparatları", "Vitamin C", "Fols turşusu"]
+  },
+  {
+    name: "Depressiya",
+    symptoms: ["Yorğunluq", "Yuxusuzluq", "İştahasızlıq"],
+    recommend: ["Sertralin", "Fluoksetin", "Paroksetin"]
+  },
+    {
+    "name": "Stomatit",
+    "symptoms": ["Ağızda yaralar", "Ağız quruluğu", "Ağız qoxusu"],
+    "recommend": ["Chlorhexidine", "Vitamin B12", "Nystatin"]
+  },
+  {
+    "name": "Anksiyete Bozukluğu",
+    "symptoms": ["Anksiyete", "Sinirlilik", "Gərginlik"],
+    "recommend": ["Sertralin", "Diazepam", "Buspirone"]
+  },
+  {
+    "name": "Lumbalgiya",
+    "symptoms": ["Bel ağrısı", "Arxa ağrısı", "Ayaq ağrısı"],
+    "recommend": ["Ibuprofen", "Paracetamol", "Fizioterapiya"]
+  },
+  {
+    "name": "Periferik Neyropatiya",
+    "symptoms": ["Ayaqlarda keylik", "Ayaqlarda uyuşma", "Əllərdə uyuşma"],
+    "recommend": ["Gabapentin", "Vitamin B kompleks", "Pregabalin"]
+  },
+  {
+    "name": "Servikal Spondiloz",
+    "symptoms": ["Boyun ağrısı", "Boyun şişməsi", "Başgicəllənmə"],
+    "recommend": ["Ibuprofen", "Fizioterapiya", "Paracetamol"]
+  },
+  {
+    "name": "Kronik Bronxit",
+    "symptoms": ["Bəlğəm çıxması", "Öskürək", "Sinə sıxılması"],
+    "recommend": ["Salbutamol", "Flutikazon", "Azithromycin"]
+  },
+  {
+    "name": "Allergik Rinit",
+    "symptoms": ["Burun axması", "Burun tutulması", "Asqırma"],
+    "recommend": ["Cetirizine", "Loratadine", "Flutikazon"]
+  },
+  {
+    "name": "Hipotiroidizm",
+    "symptoms": ["Çəki artımı", "Yorğunluq", "Üyuxuluq"],
+    "recommend": ["Levothyroxine", "Vitamin D", "Selenyum"]
+  },
+  {
+    "name": "Bulimiya",
+    "symptoms": ["Çəki itirilməsi", "İştahın artması", "Qusma"],
+    "recommend": ["Fluoksetin", "Psixoterapiya", "Vitamin B kompleks"]
+  },
+  {
+    "name": "Onikomikoz",
+    "symptoms": ["Dırnaq zəifliyi", "Dəri çatlaması", "Qaşınma"],
+    "recommend": ["Terbinafine", "Itraconazole", "Topikal antifungal"]
+  },
+  {
+    "name": "Kontakt Dermatit",
+    "symptoms": ["Dəridə qabarıq səpkilər", "Dəri döküntüsü", "Dəri qaşınması"],
+    "recommend": ["Hydrocortisone", "Cetirizine", "Loratadine"]
+  },
+  {
+    "name": "Miopatiya",
+    "symptoms": ["Əzələ zəifliyi", "Əzələ ağrısı", "Əzələ spazmı"],
+    "recommend": ["Vitamin D", "Fizioterapiya", "Ibuprofen"]
+  },
+  {
+    "name": "Katarakta",
+    "symptoms": ["Görmə bulanığı", "Görmə itkisi", "Görmə dumanlanması"],
+    "recommend": ["Cərrahi müdaxilə", "Vitamin A", "Göz damcıları"]
+  },
+  {
+    "name": "Konjonktivit",
+    "symptoms": ["Göz qıcıqlanması", "Göz qızarması", "Göz yaşarması"],
+    "recommend": ["Antibiotik damcı", "Antihistamin", "Süni göz yaşı"]
+  },
+  {
+    "name": "İdrar Yolları İnfeksiyası",
+    "symptoms": ["İdrarda yanma", "İdrar tezliyi", "Qanlı sidik"],
+    "recommend": ["Nitrofurantoin", "Ciprofloxacin", "Paracetamol"]
+  },
+  {
+    "name": "İrritabl Bağırsaq Sindromu",
+    "symptoms": ["Qarında gaz", "Qaz buraxma", "Qarında narahatlıq"],
+    "recommend": ["Mebeverine", "Probiotiklər", "Diet dəyişiklikləri"]
+  },
+  {
+    "name": "Parkinson Xəstəliyi",
+    "symptoms": ["Titrəmə", "Əllərdə titrəmə", "Koordinasiya itkisi"],
+    "recommend": ["Levodopa", "Carbidopa", "Fizioterapiya"]
+  },
+  {
+    "name": "Reflü",
+    "symptoms": ["Ürək yanması (heartburn)", "Qusma", "Qarın ağrısı"],
+    "recommend": ["Omeprazole", "Ranitidine", "Antasidlər"]
+  },
+  {
+    "name": "Hipotoniya",
+    "symptoms": ["Təzyiqin düşməsi", "Başgicəllənmə", "Yorğunluq"],
+    "recommend": ["Maye qəbulunun artırılması", "Duzlu qidalar", "Fludrocortisone"]
+  },
+  {
+    "name": "Xroniki Stress Sindromu",
+    "symptoms": ["Yuxusuzluq", "Əhval dəyişkənliyi", "Sinirlilik"],
+    "recommend": ["Melatonin", "Sertralin", "Psixoterapiya"]
+  },
+  {
+    "name": "Fibromialgiya",
+    "symptoms": ["Əzələ ağrısı", "Yorğunluq", "Yuxusuzluq"],
+    "recommend": ["Pregabalin", "Amitriptyline", "Fizioterapiya"]
+  },
+  {
+    "name": "Skleroz",
+    "symptoms": ["Əllərdə titrəmə", "Koordinasiya itkisi", "Əzələ zəifliyi"],
+    "recommend": ["Interferon beta", "Fizioterapiya", "Vitamin D"]
+  },
+  {
+    "name": "Qlaukoma",
+    "symptoms": ["Görmə itkisi", "Göz qızarması", "Görmə bulanığı"],
+    "recommend": ["Timolol", "Latanoprost", "Cərrahi müdaxilə"]
+  },
+  {
+    "name": "İnkontinensiya",
+    "symptoms": ["İdrar saxlamama", "İdrar tezliyi", "İdrar rənginin dəyişməsi"],
+    "recommend": ["Oxybutynin", "Tolterodine", "Pelvik məşqlər"]
+  },
+  {
+    "name": "Dəmir çatışmazlığı anemiyası",
+    "symptoms": ["Baş gicəllənməsi", "Yorğunluq", "Ağ dərili olmaq"],
+    "recommend": ["Dəmir preparatları", "Vitamin C", "Fols turşusu"]
+  },
+  {
+    "name": "Psoriaz",
+    "symptoms": ["Dəri soyulması", "Dəridə qızartı", "Qaşınma"],
+    "recommend": ["Topikal steroidlər", "Vitamin D analoqları", "Fototerapiya"]
+  },
+  {
+    "name": "Menyer Xəstəliyi",
+    "symptoms": ["Başgicəllənmə", "Qulaq tutqunluğu", "Görmə dumanlanması"],
+    "recommend": ["Betahistine", "Diuretiklər", "Duzsuz pəhriz"]
+  },
+  {
+    "name": "Osteoporoz",
+    "symptoms": ["Sümük ağrısı", "Qol ağrısı", "Qırılma riski"],
+    "recommend": ["Calcium", "Vitamin D", "Bisphosphonates"]
+  },
+  {
+    "name": "İştah Pozğunluğu",
+    "symptoms": ["İştahın azalması", "Çəki itirilməsi", "İştahsızlıq"],
+    "recommend": ["Mirtazapine", "Vitamin B kompleks", "Psixoterapiya"]
+  },
+  {
+    "name": "Polineyropatiya",
+    "symptoms": ["Əllərdə keylik", "Ayaqlarda spazm", "Əzələ titrəməsi"],
+    "recommend": ["Gabapentin", "Vitamin B1", "Fizioterapiya"]
+  },
+  {
+    "name": "Qastrik Spazm",
+    "symptoms": ["Qarın sancısı", "Qarın şişkinliyi", "Qaz buraxma"],
+    "recommend": ["Hyoscine", "Mebeverine", "Diet dəyişiklikləri"]
+  },
+  {
+    "name": "Tənəffüs Yetərsizliyi",
+    "symptoms": ["Nəfəs almaqda çətinlik", "Sinə sıxılması", "Təngnəfəslik"],
+    "recommend": ["Oksigen terapiyası", "Salbutamol", "Kortikosteroidlər"]
+  },
+  {
+    "name": "Dəri Hissiyat Bozukluğu",
+    "symptoms": ["Dəri hissiyatında dəyişiklik", "Qaşınma", "Dəri quruluğu"],
+    "recommend": ["Antihistaminlər", "Topikal kremlər", "Vitamin B12"]
+  },
+  {
+    "name": "Hiperventilasiya Sindromu",
+    "symptoms": ["Nəfəs darlığı", "Sinə sıxılması", "Titrəmə"],
+    "recommend": ["Psixoterapiya", "Nəfəs məşqləri", "Beta-blokerlər"]
+  },
+  {
+    "name": "Dodaq Dermatiti",
+    "symptoms": ["Dodaq çatlaması", "Dodaq quruluğu", "Qaşınma"],
+    "recommend": ["Vazelin", "Topikal steroid", "Antifungal krem"]
+  },
+  {
+    "name": "Ürək Ritm Pozuntusu",
+    "symptoms": ["Nəbzin pozulması", "Ürək döyüntüsünün sürətlənməsi", "Sinədə çırpınma"],
+    "recommend": ["Amiodarone", "Beta-blokerlər", "Elektrokardiyoversiya"]
+  },
+  {
+    "name": "Hıçqırıq Sindromu",
+    "symptoms": ["Hıçqırıq", "Qarın narahatlığı", "Qaz buraxma"],
+    "recommend": ["Metoclopramide", "Chlorpromazine", "Nəfəs məşqləri"]
+  },
+  {
+    "name": "Seboreik Dermatit",
+    "symptoms": ["Saç tökülməsi", "Dəri qızarması", "Qaşınma"],
+    "recommend": ["Ketoconazole şampun", "Zink pyrithione", "Topikal steroid"]
+  },
+    {
+    "name": "Torasik Neyralgiya",
+    "symptoms": ["Sinə ağrısı", "Sinə sıxılması", "Əzələ dartılması"],
+    "recommend": ["Ibuprofen", "Gabapentin", "Fizioterapiya"]
+  },
+  {
+    "name": "Dəyişkən Əhval Sindromu",
+    "symptoms": ["Əhval dəyişkənliyi", "Yuxusuzluq", "İştahsızlıq"],
+    "recommend": ["Fluoksetin", "Psixoterapiya", "Melatonin"]
+  },
+  {
+    "name": "Vegetativ Distrofiya",
+    "symptoms": ["Ürək döyüntüsünün yavaşlaması", "Təzyiqin düşməsi", "Yorğunluq"],
+    "recommend": ["Vitamin B kompleks", "Adaptogenlər", "Fizioterapiya"]
+  },
+  {
+    "name": "Dəri Atrofiyası",
+    "symptoms": ["Dəri çatlaması", "Dəri quruluğu", "Dəri hissiyatında dəyişiklik"],
+    "recommend": ["Topikal kremlər", "Vitamin A", "Dermatoloji nəmləndiricilər"]
+  },
+  {
+    "name": "Qol Tendiniti",
+    "symptoms": ["Qol ağrısı", "Əzələ dartılması", "Şişkinlik"],
+    "recommend": ["Ibuprofen", "Fizioterapiya", "Buz kompresi"]
+  },
+  {
+    "name": "Qastrik Reflü",
+    "symptoms": ["Ürək yanması (heartburn)", "Qusma", "İştahsızlıq"],
+    "recommend": ["Omeprazole", "Ranitidine", "Antasidlər"]
+  },
+  {
+    "name": "Dəri Hipersensitivliyi",
+    "symptoms": ["Dəri qızarması", "Qaşınma", "Dəri döküntüsü"],
+    "recommend": ["Cetirizine", "Topikal steroidlər", "Antihistaminlər"]
+  },
+  {
+    "name": "İştah Artımı Sindromu",
+    "symptoms": ["İştahın artması", "Çəki artımı", "Üyuxuluq"],
+    "recommend": ["Diet planı", "Psixoterapiya", "Fiziki aktivlik"]
+  },
+  {
+    "name": "Qıcıqlanma Bozukluğu",
+    "symptoms": ["Qıcıqlanma", "Sinirlilik", "Əhval dəyişkənliyi"],
+    "recommend": ["Sertralin", "Psixoterapiya", "Vitamin B6"]
+  },
+  {
+    "name": "Ayaq Spazmı Sindromu",
+    "symptoms": ["Ayaqlarda spazm", "Ayaqlarda uyuşma", "Əzələ titrəməsi"],
+    "recommend": ["Magnesium", "Stretching məşqləri", "Vitamin E"]
+  },
+    {
+    "name": "Dəri Qızartı Sindromu",
+    "symptoms": ["Dəri qızarması", "Qaşınma", "Dəri döküntüsü"],
+    "recommend": ["Cetirizine", "Topikal steroid", "Antihistamin"]
+  },
+  {
+    "name": "Göz Quru Sindromu",
+    "symptoms": ["Göz qıcıqlanması", "Göz yaşarması", "Görmə bulanığı"],
+    "recommend": ["Süni göz yaşı", "Cyclosporine damcı", "Omega-3 əlavələri"]
+  },
+  {
+    "name": "Qarın Qaz Sindromu",
+    "symptoms": ["Qaz buraxma", "Qarında gaz", "Qarında narahatlıq"],
+    "recommend": ["Simethicone", "Probiotiklər", "Diet dəyişiklikləri"]
+  },
+  {
+    "name": "Əzələ Titrəmə Bozukluğu",
+    "symptoms": ["Əzələ titrəməsi", "Əllərdə titrəmə", "Ayaqlarda spazm"],
+    "recommend": ["Magnesium", "Vitamin B kompleks", "Fizioterapiya"]
+  },
+  {
+    "name": "Dəri Çatlaması Sindromu",
+    "symptoms": ["Dəri çatlaması", "Dodaq çatlaması", "Dəri quruluğu"],
+    "recommend": ["Vazelin", "Topikal nəmləndirici", "Vitamin E"]
+  },
+  {
+    "name": "Qol Sinir Kompressiyası",
+    "symptoms": ["Qol ağrısı", "Əzələ zəifliyi", "Əzələ dartılması"],
+    "recommend": ["Ibuprofen", "Fizioterapiya", "Buz kompresi"]
+  },
+  {
+    "name": "Yanaq Qızartısı Sindromu",
+    "symptoms": ["Yanaqların qızarması", "Dəri qızarması", "Qaşınma"],
+    "recommend": ["Antihistamin", "Topikal steroid", "Soyuq kompres"]
+  },
+  {
+    "name": "Üz Şişməsi Bozukluğu",
+    "symptoms": ["Üz şişməsi", "Qaşınma", "Dəri şişlik"],
+    "recommend": ["Cetirizine", "Adrenalin (ağır hallarda)", "Kortikosteroid"]
+  },
+  {
+    "name": "İştah Dəyişkənliyi Sindromu",
+    "symptoms": ["İştahın azalması", "İştahın artması", "Əhval dəyişkənliyi"],
+    "recommend": ["Psixoterapiya", "Vitamin B6", "Diet planı"]
+  },
+  {
+    "name": "Sinə Çırpınması Sindromu",
+    "symptoms": ["Sinədə çırpınma", "Ürək döyüntüsünün sürətlənməsi", "Nəbzin pozulması"],
+    "recommend": ["Beta-blokerlər", "EKQ izlənməsi", "Elektrolit balansı"]
+  },
+  {
+    "name": "Dəri Qıcıqlanması Bozukluğu",
+    "symptoms": ["Dəri qızarması", "Dəri döküntüsü", "Qaşınma"],
+    "recommend": ["Cetirizine", "Topikal antihistamin", "Kortikosteroid krem"]
+  },
+  {
+    "name": "Göz Yorğunluğu Sindromu",
+    "symptoms": ["Görmə bulanığı", "Göz qıcıqlanması", "Göz yaşarması"],
+    "recommend": ["Süni göz yaşı", "Ekran fasilələri", "Vitamin A"]
+  },
+  {
+    "name": "Qarın Sancısı Bozukluğu",
+    "symptoms": ["Qarın sancısı", "Qaz buraxma", "Qarında narahatlıq"],
+    "recommend": ["Mebeverine", "Simethicone", "Diet dəyişiklikləri"]
+  },
+  {
+    "name": "Əzələ Dartılması Sindromu",
+    "symptoms": ["Əzələ dartılması", "Əzələ ağrısı", "Əzələ spazmı"],
+    "recommend": ["Magnesium", "Stretching məşqləri", "Ibuprofen"]
+  },
+  {
+    "name": "Sinə Sıxılması Bozukluğu",
+    "symptoms": ["Sinə sıxılması", "Təngnəfəslik", "Sinə ağrısı"],
+    "recommend": ["Salbutamol", "EKQ izlənməsi", "Kortikosteroidlər"]
+  },
+  {
+    "name": "Dəri Soyulması Sindromu",
+    "symptoms": ["Dəri soyulması", "Dəri quruluğu", "Qaşınma"],
+    "recommend": ["Topikal nəmləndirici", "Vitamin E", "Dermatoloji krem"]
+  },
+  {
+    "name": "Əllərdə Keylik Bozukluğu",
+    "symptoms": ["Əllərdə keylik", "Əllərdə uyuşma", "Əzələ zəifliyi"],
+    "recommend": ["Vitamin B kompleks", "Fizioterapiya", "Gabapentin"]
+  },
+  {
+    "name": "Ürək Döyüntüsü Pozuntusu",
+    "symptoms": ["Ürək döyüntüsünün sürətlənməsi", "Sinədə çırpınma", "Nəbzin pozulması"],
+    "recommend": ["Beta-blokerlər", "EKQ izlənməsi", "Elektrolit balansı"]
+  },
+  {
+    "name": "Dodaq Quru Sindromu",
+    "symptoms": ["Dodaq quruluğu", "Dodaq çatlaması", "Qaşınma"],
+    "recommend": ["Vazelin", "Topikal nəmləndirici", "Vitamin B2"]
+  },
+  {
+    "name": "Ayaq Ağrısı Bozukluğu",
+    "symptoms": ["Ayaq ağrısı", "Ayaqlarda spazm", "Ayaqlarda uyuşma"],
+    "recommend": ["Fizioterapiya", "Magnesium", "Stretching məşqləri"]
+  }
+];
+
+const QUICK_SYMPTOMS = [
+"Ağız quruluğu", "Ağız qoxusu", "Ağızda yaralar", "Anksiyete", "Arxa ağrısı", "Ayaq ağrısı", "Ayaqlarda keylik", "Ayaqlarda uyuşma", "Bel ağrısı", "Boğaz ağrısı", "Boyun ağrısı", "Boyun şişməsi", "Bəlğəm çıxması", "Burun axması", "Burun qanaması", "Burun tutulması", "Çəki artımı", "Çəki itirilməsi", "Depressiya", "Dırnaq zəifliyi", "Dodaq çatlaması", "Dodaq quruluğu", "Dəridə qabarıq səpkilər", "Dəridə qızartı", "Dəridə şişlik", "Dəri döküntüsü", "Dəri qaşınması", "Dəri qızarması", "Dəri quruluğu", "Əllərdə keylik", "Əllərdə uyuşma", "Əzələ ağrısı", "Əzələ spazmı", "Əzələ zəifliyi", "Görmə bulanığı", "Görmə itkisi", "Göz qıcıqlanması", "Göz qızarması", "Göz yaşarması", "Həddindən artıq tərləmə", "Hıçqırıq", "İdrar rənginin dəyişməsi", "İdrar saxlamama", "İdrar tezliyi", "İdrarda yanma", "İştahsızlıq", "İshal", "Koordinasiya itkisi", "Nəbzin pozulması", "Nəfəs darlığı", "Oynaqlarda ağrı", "Oynaqlarda sərtlik", "Oynaqlarda şişlik", "Öskürək", "Öskürəkdə qan", "Qanlı sidik", "Qarında gaz", "Qarında narahatlıq", "Qarın ağrısı", "Qaz buraxma", "Qıcolma", "Qol ağrısı", "Qusma", "Saç tökülməsi", "Sinə ağrısı", "Sinədə çırpınma", "Sümük ağrısı", "Şişkinlik", "Təzyiqin düşməsi", "Təzyiqin yüksəlməsi", "Titrəmə", "Ürək yanması (heartburn)", "Ürək döyüntüsünün sürətlənməsi", "Ürək döyüntüsünün yavaşlaması", "Ürəkbulanma", "Üşütmə", "Üyuxuluq", "Üz şişməsi", "Yanaqların qızarması", "Yorğunluq", "Yuxusuzluq", "Baş ağrısı", "Başgicəllənmə", "Sinirlilik", "Gərginlik", "İştahın artması", "İştahın azalması", "Dəri soyulması", "Dəri çatlaması", "Əhval dəyişkənliyi", "Qıcıqlanma", "Qulaq tutqunluğu", "Görmə dumanlanması", "Dəri hissiyatında dəyişiklik", "Əzələ dartılması", "Əzələ titrəməsi", "Sinə sıxılması", "Nəfəs almaqda çətinlik", "Əllərdə titrəmə", "Ayaqlarda spazm", "Qarın şişkinliyi", "Qarın sancısı"
+];
+
+// --- Köməkçi funksiyalar ----------------------------------------------------
+const norm = s => (s||"")
+  .toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/ə/g,"e").replace(/ı/g,"i").replace(/ö/g,"o").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ç/g,"c")
+  .trim();
+
+function fuzzyIncludes(needles, haystack){
+  haystack = norm(haystack);
+  return needles.every(n => haystack.includes(norm(n)));
+}
+
+function tokenizeSymptoms(input){
+  return input.split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean);
+}
+
+function scoreCondition(userSyms, conditionSyms){
+  const u = userSyms.map(norm);
+  const c = conditionSyms.map(norm);
+  const match = u.filter(x=>c.includes(x)).length;
+  const precision = match / Math.max(1,u.length);
+  const recall = match / Math.max(1,c.length);
+  // F1-varianta yaxın skor
+  return match === 0 ? 0 : (2*precision*recall)/(precision+recall);
+}
+
+// --- UI qurulması -----------------------------------------------------------
+const el = id => document.getElementById(id);
+const drugResults = el('drugResults');
+const symptomResults = el('symptomResults');
+
+function renderDrugCard(d){
+  const uses = d.uses.map(x=>`<li>${x}</li>`).join('');
+  const caut = d.cautions.map(x=>`<li>${x}</li>`).join('');
+  const side = d.side.map(x=>`<li>${x}</li>`).join('');
+  const forms = d.forms.map(x=>`<span class="pill">${x}</span>`).join(' ');
+  return `<div class="card">
+    <div class="kicker">Dərman</div>
+    <div class="title">${d.name}</div>
+    <div class="sub">Aktiv maddə: ${d.actives.join(', ')}</div>
+    <div class="chips" style="margin-top:8px">${forms}</div>
+    <div class="sep"></div>
+    <div class="small"><strong>İstifadə sahələri:</strong></div>
+    <ul class="list small">${uses}</ul>
+    <div class="small"><strong>Doza (ümumi):</strong> ${d.dose}</div>
+    <div class="small"><strong>Ehtiyat:</strong></div>
+    <ul class="list small">${caut}</ul>
+    <div class="small"><strong>Yan təsirlər:</strong></div>
+    <ul class="list small">${side}</ul>
+  </div>`;
+}
+
+function searchDrugs(q){
+  const parts = tokenizeSymptoms(q);
+  if(parts.length===0){
+    drugResults.innerHTML = DRUGS.slice(0,4).map(renderDrugCard).join('');
+    return;
+  }
+  const res = DRUGS.filter(d => {
+    const fields = [d.name, ...(d.actives||[]), ...(d.uses||[])]
+      .concat((d.forms||[]));
+    return parts.every(p => fields.some(f => norm(f).includes(norm(p))));
+  });
+  drugResults.innerHTML = res.length? res.map(renderDrugCard).join(''):
+    `<div class="card">Nəticə tapılmadı. Sınayın: <span class="chip">parasetamol</span> <span class="chip">ibuprofen</span> <span class="chip">loratadin</span></div>`;
+}
+
+function renderConditionCard(c, score){
+  const syms = c.symptoms.map(x=>`<span class="chip">${x}</span>`).join(' ');
+  const meds = c.recommend.map(name=>{
+    const d = DRUGS.find(x=>x.name===name);
+    return d? `<div>${renderDrugMini(d)}</div>`:`<div class="pill">${name}</div>`
+  }).join('');
+  const tips = (c.tips||[]).map(x=>`<li>${x}</li>`).join('');
+  const red = (c.redflags||[]).map(x=>`<li>${x}</li>`).join('');
+  return `<div class="card">
+    <div class="kicker">Ehtimal: <span class="score">${(score*100).toFixed(0)}%</span></div>
+    <div class="title">${c.name}</div>
+    <div class="chips" style="margin-top:6px">${syms}</div>
+    ${tips? `<div class="small" style="margin-top:8px"><strong>Məsləhətlər:</strong><ul class="list small">${tips}</ul></div>`:''}
+    <div class="sep"></div>
+    <div class="small"><strong>Mümkün dərmanlar:</strong></div>
+    ${meds}
+    ${red? `<div class="sep"></div><div class="small" style="color:var(--warn)"><strong>Qırmızı bayraqlar — təcili yardım:</strong><ul class="list small">${red}</ul></div>`:''}
+  </div>`
+}
+
+function renderDrugMini(d){
+  return `<div class="pill">${d.name} · <span class="small">${d.forms[0]}</span></div>`
+}
+
+function suggestForSymptoms(input){
+  const userSyms = tokenizeSymptoms(input);
+  const scored = CONDITIONS.map(c=>({ c, score: scoreCondition(userSyms,c.symptoms) }))
+    .filter(x=>x.score>0)
+    .sort((a,b)=>b.score-a.score)
+    .slice(0,4);
+  if(scored.length===0){
+    symptomResults.innerHTML = `<div class="card">Uyğun nəticə tapılmadı. Simptomları daha dəqiq yazın və ya həkimə müraciət edin.</div>`;
+  } else {
+    symptomResults.innerHTML = scored.map(x=>renderConditionCard(x.c,x.score)).join('');
+  }
+}
+
+// --- Eventlər ---------------------------------------------------------------
+const tabs = document.querySelectorAll('.tab');
+const panels = {
+  drug: document.getElementById('panel-drug'),
+  symptom: document.getElementById('panel-symptom')
+};
+
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  Object.values(panels).forEach(p=>p.classList.remove('active'));
+  panels[t.dataset.tab].classList.add('active');
+}));
+
+el('qDrug').addEventListener('input', e=>searchDrugs(e.target.value));
+el('clearDrug').addEventListener('click',()=>{ el('qDrug').value=''; searchDrugs(''); el('qDrug').focus(); });
+
+el('suggestBtn').addEventListener('click',()=>suggestForSymptoms(el('qSymptoms').value));
+el('qSymptoms').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); suggestForSymptoms(e.target.value); } });
+
+// Quick symptom chips
+const quickWrap = el('quickChips');
+QUICK_SYMPTOMS.forEach(s=>{
+  const span = document.createElement('span');
+  span.className='chip';
+  span.textContent=s;
+  span.style.cursor='pointer';
+  span.addEventListener('click',()=>{
+    const cur = el('qSymptoms').value.trim();
+    el('qSymptoms').value = cur? cur + ', ' + s : s;
+  });
+  quickWrap.appendChild(span);
+});
+
+// Live symptom chips for typed text
+function refreshSymptomChips(){
+  const wrap = el('symptomChips');
+  wrap.innerHTML='';
+  tokenizeSymptoms(el('qSymptoms').value).forEach(s=>{
+    const chip = document.createElement('span');
+    chip.className='chip';
+    chip.textContent=s;
+    chip.title='Sil';
+    chip.style.cursor='pointer';
+    chip.addEventListener('click',()=>{
+      const arr = tokenizeSymptoms(el('qSymptoms').value).filter(x=>x!==s);
+      el('qSymptoms').value = arr.join(', ');
+      refreshSymptomChips();
+    });
+    wrap.appendChild(chip);
+  });
+}
+el('qSymptoms').addEventListener('input', refreshSymptomChips);
+
+// İlk ekran
+searchDrugs('');
+refreshSymptomChips();
+
+
+</script>
+</body>
+</html>
